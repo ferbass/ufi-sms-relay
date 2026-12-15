@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign in · Pi SMS Inbox</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #121212; color: #e0e0e0; margin: 0; padding: 20px;
+            min-height: 100vh; box-sizing: border-box;
+            display: flex; align-items: center; justify-content: center;
+        }
+        form {
+            background: #1e1e1e; border-radius: 8px; padding: 25px; width: 100%; max-width: 320px;
+            border-left: 4px solid #bb86fc; display: flex; flex-direction: column; gap: 12px;
+        }
+        h1 { color: #bb86fc; font-size: 1.3em; margin: 0 0 5px; }
+        input {
+            background: #121212; color: #fff; border: 1px solid #333;
+            border-radius: 6px; padding: 10px; font: inherit;
+        }
+        button {
+            background: #bb86fc; color: #121212; border: 0; border-radius: 6px;
+            padding: 10px; font: inherit; font-weight: bold; cursor: pointer;
+        }
+        .error { color: #ff8a80; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <form method="post">
+        <h1>📨 SMS Inbox</h1>
+        {% if error %}<div class="error">{{ error }}</div>{% endif %}
+        <input type="text" name="username" placeholder="Username" autocomplete="username" autocapitalize="none" required autofocus>
+        <input type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+        <button type="submit">Sign in</button>
+    </form>
+</body>
+</html>

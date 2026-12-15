@@ -1,0 +1,6 @@
+.git
+data
+adb-keys
+.env
+__pycache__
+tailscale/state/

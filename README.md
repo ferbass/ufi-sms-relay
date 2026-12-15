@@ -25,6 +25,10 @@ Each stick holds a SIM. A message can reach the server in two ways, and is store
 
 Each standalone stick also serves its own pages (inbox, send, status) on the tailnet:
 
+<img src="docs/stick-inbox.png" alt="The inbox a stick serves by itself: Inbox, Send and Status tabs, a Check balance button, and the received messages" width="520">
+
+*A stick's own inbox, with made-up messages.*
+
 <img src="docs/stick-status.png" alt="The status page a stick serves about itself: operator, signal, SIM state, balance, disconnections, supply voltage, program version" width="520">
 
 *A stick's status page, with example values.*

@@ -23,6 +23,12 @@ Each stick holds a SIM. A message can reach the server in two ways, and is store
   receives to the server at `/stick/sync`.
 - **Stick on a cable:** a stick plugged into the server is read by the collector over `adb`.
 
+Each standalone stick also serves its own pages (inbox, send, status) on the tailnet:
+
+<img src="docs/stick-status.png" alt="The status page a stick serves about itself: operator, signal, SIM state, balance, disconnections, supply voltage, program version" width="520">
+
+*A stick's status page, with example values.*
+
 | Part | File | What it does |
 | --- | --- | --- |
 | Web page | `app.py`, `templates/` | Inbox per stick, send form, delete, email forwarding, admin page. Port 5000 |

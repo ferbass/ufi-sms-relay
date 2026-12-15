@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="format-detection" content="telephone=no">
+    <title>Admin · Pi SMS Inbox</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #121212; color: #e0e0e0; margin: 0; padding: 20px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1 { color: #bb86fc; border-bottom: 1px solid #333; padding-bottom: 15px; }
+        h2 { color: #03dac6; font-size: 1.1em; margin: 0 0 4px; }
+        a { color: #bb86fc; }
+        .card { background: #1e1e1e; border-radius: 8px; padding: 15px; margin-bottom: 15px; border-left: 4px solid #03dac6; }
+        .hint { color: #888; font-size: 0.85em; margin: 0 0 12px; }
+        form { display: flex; flex-direction: column; gap: 10px; }
+        .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85em; color: #aaa; flex: 1; min-width: 180px; }
+        input {
+            background: #121212; color: #fff; border: 1px solid #333;
+            border-radius: 6px; padding: 10px; font: inherit; font-size: 16px; width: 100%; box-sizing: border-box;
+        }
+        button {
+            background: #bb86fc; color: #121212; border: 0; border-radius: 6px;
+            padding: 10px 16px; font: inherit; font-weight: bold; cursor: pointer; min-height: 44px;
+        }
+        button.secondary { background: transparent; color: #bb86fc; border: 1px solid #bb86fc; }
+        button.danger { background: transparent; color: #ff5555; border: 1px solid #ff5555; }
+        .notice { background: #1c3a2a; color: #81c784; border: 1px solid #81c784; border-radius: 6px; padding: 10px; margin-bottom: 15px; }
+        .error { background: #3a1c1c; color: #ff8a80; border: 1px solid #ff5555; border-radius: 6px; padding: 10px; margin-bottom: 15px; }
+        .tag { font-size: 0.8em; color: #888; font-weight: normal; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚙️ Admin</h1>
+        <p><a href="{{ url_for('index') }}">← Back to inbox</a></p>
+
+        {% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
+        {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+        {% for stick in sticks %}
+        <div class="card">
+            <h2>{{ stick.device_id }}{% if stick.phone_number %} · {{ stick.phone_number }}{% endif %}</h2>
+            {% if stick.balance %}<p class="hint">{{ stick.balance }}</p>{% endif %}
+            {% if stick.radio %}<p class="hint"{% if not stick.radio.ok %} style="color:#ff8a80"{% endif %}>{{ stick.radio.lit }}<span style="opacity:.25">{{ stick.radio.dim }}</span> {{ stick.radio.detail }}</p>{% endif %}
+            <p class="hint">
+                {% if stick.has_login %}Login <b>{{ stick.username }}</b> can see and send from this SIM only.
+                {% else %}No login yet. Set a password to create one.{% endif %}
+            </p>
+            <form method="post" action="{{ url_for('admin_stick') }}">
+                <input type="hidden" name="device_id" value="{{ stick.device_id }}">
+                <div class="row">
+                    <label>Forward incoming SMS to this email
+                        <input type="email" name="forward_email" value="{{ stick.forward_email }}" placeholder="leave empty to not forward">
+                    </label>
+                </div>
+                <div class="row">
+                    <label>Username (an email also becomes the forwarding address)
+                        <input type="text" name="username" inputmode="email" value="{{ stick.username }}" autocapitalize="none" autocomplete="off" required>
+                    </label>
+                    <label>{% if stick.has_login %}New password{% else %}Password{% endif %}
+                        <input type="password" name="password" minlength="8" autocomplete="new-password" placeholder="{% if stick.has_login %}leave empty to keep it{% else %}at least 8 characters{% endif %}">
+                    </label>
+                </div>
+                <div class="row">
+                    <button type="submit">Save</button>
+                    {% if stick.has_login %}
+                    <button type="submit" class="danger" formaction="{{ url_for('admin_remove_login') }}"
+                            onclick="return confirm('Remove the login {{ stick.username }}?');">Remove login</button>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+        {% else %}
+        <div class="card"><p class="hint">No sticks detected yet.</p></div>
+        {% endfor %}
+
+        <div class="card">
+            <h2>Weekly balance check <span class="tag">each stick asks the operator</span></h2>
+            {% if health.running %}
+            <p class="hint">Running now: waiting for the operator's answers.</p>
+            {% elif health.result %}
+            <p>{{ "✅ Passed" if health.result.ok else "❌ Failed" }} on {{ health.result.checked_at }}</p>
+            {% for r in health.result.results %}
+            {% if r.device %}
+            <p class="hint">{{ r.device }}: {% if r.answered %}{{ r.balance or 'answered' }}{% if r.warnings %} · <b>{{ r.warnings|join(', ') }}</b>{% endif %}{% else %}no answer (sending: {{ r.send_status }}{% if r.error %}, {{ r.error }}{% endif %}){% endif %}</p>
+            {% else %}
+            <p class="hint">{{ r.from }} → {{ r.to }}: {% if r.arrived %}arrived{% else %}not received{% endif %}</p>
+            {% endif %}
+            {% endfor %}
+            {% else %}
+            <p class="hint">Not run yet.</p>
+            {% endif %}
+            {% if health.next and not health.running %}<p class="hint">Next check: {{ health.next }}</p>{% endif %}
+            <form method="post" action="{{ url_for('admin_health_check') }}">
+                <button type="submit" {% if health.running %}disabled{% endif %}>Run now</button>
+            </form>
+            <p class="hint">Free: one balance request per stick. A missing answer, no credit or little internet left is emailed once the email account below is set up.</p>
+        </div>
+
+        <div class="card">
+            <h2>Email account <span class="tag">used to forward SMS</span></h2>
+            <p class="hint">The SMTP account that sends the emails. For Gmail: host smtp.gmail.com, port 587, your address as user, and an app password.</p>
+            <form method="post" action="{{ url_for('admin_smtp') }}">
+                <div class="row">
+                    <label>SMTP host <input type="text" name="smtp_host" value="{{ settings.get('smtp_host', '') }}" placeholder="smtp.gmail.com"></label>
+                    <label>Port <input type="number" name="smtp_port" value="{{ settings.get('smtp_port', '') or 587 }}"></label>
+                </div>
+                <div class="row">
+                    <label>User <input type="text" name="smtp_user" value="{{ settings.get('smtp_user', '') }}" autocomplete="off"></label>
+                    <label>Password <input type="password" name="smtp_password" autocomplete="new-password" placeholder="{% if settings.get('smtp_password') %}saved; leave empty to keep it{% endif %}"></label>
+                </div>
+                <div class="row">
+                    <label>From address <input type="email" name="smtp_from" value="{{ settings.get('smtp_from', '') }}"></label>
+                    <label>Send a test email to <input type="email" name="test_to" placeholder="optional"></label>
+                </div>
+                <div class="row">
+                    <button type="submit" name="action" value="save">Save</button>
+                    <button type="submit" name="action" value="test" class="secondary">Save and send test email</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Admin account</h2>
+            <form method="post" action="{{ url_for('admin_account') }}">
+                <div class="row">
+                    <label>Username
+                        <input type="text" name="username" value="{{ user.username }}" autocapitalize="none" autocomplete="off" required>
+                    </label>
+                    <label>New password
+                        <input type="password" name="password" minlength="8" autocomplete="new-password" placeholder="leave empty to keep it">
+                    </label>
+                </div>
+                <div class="row"><button type="submit">Save</button></div>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

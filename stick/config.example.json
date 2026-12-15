@@ -1,0 +1,9 @@
+{
+  "hostname": "sms-relay-NAME",
+  "server": "http://sms-relay:5000",
+  "token": "the STICK_TOKEN value from the server's .env",
+  "owners": ["you@example.com"],
+  "users": [],
+  "tags": ["tag:sms-stick"],
+  "timezone": "America/Sao_Paulo"
+}

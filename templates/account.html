@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My account · Pi SMS Inbox</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #121212; color: #e0e0e0; margin: 0; padding: 16px;
+        }
+        .container { max-width: 420px; margin: 0 auto; }
+        h1 { color: #bb86fc; font-size: 1.25em; }
+        a { color: #bb86fc; }
+        .who { color: #888; font-size: 0.9em; overflow-wrap: anywhere; }
+        form {
+            background: #1e1e1e; border-radius: 10px; padding: 16px; margin-top: 16px;
+            border-left: 4px solid #bb86fc; display: flex; flex-direction: column; gap: 12px;
+        }
+        label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85em; color: #aaa; }
+        input {
+            width: 100%; background: #121212; color: #fff; border: 1px solid #333;
+            border-radius: 8px; padding: 12px; font: inherit; font-size: 16px;
+        }
+        button {
+            background: #bb86fc; color: #121212; border: 0; border-radius: 8px;
+            padding: 12px 20px; font: inherit; font-weight: bold; cursor: pointer; min-height: 44px;
+        }
+        .notice { background: #1c3a2a; color: #81c784; border: 1px solid #81c784; border-radius: 8px; padding: 12px; margin-top: 16px; }
+        .error { background: #3a1c1c; color: #ff8a80; border: 1px solid #ff5555; border-radius: 8px; padding: 12px; margin-top: 16px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <p><a href="{{ url_for('index') }}">← Back to inbox</a></p>
+        <h1>🔑 Change password</h1>
+        <div class="who">Signed in as {{ user.username }}</div>
+
+        {% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
+        {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+        <form method="post">
+            <label>Current password
+                <input type="password" name="current" autocomplete="current-password" required>
+            </label>
+            <label>New password (at least 8 characters)
+                <input type="password" name="password" minlength="8" autocomplete="new-password" required>
+            </label>
+            <label>Repeat new password
+                <input type="password" name="confirm" minlength="8" autocomplete="new-password" required>
+            </label>
+            <button type="submit">Change password</button>
+        </form>
+    </div>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Stop phones from turning every number into a blue call link -->
+    <meta name="format-detection" content="telephone=no">
+    <title>Pi SMS Inbox</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #121212;
+            color: #e0e0e0;
+            margin: 0;
+            padding: 16px;
+            -webkit-text-size-adjust: 100%;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+
+        .topbar {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 12px; margin-bottom: 16px;
+        }
+        .topbar h1 { color: #bb86fc; font-size: 1.25em; margin: 0; white-space: nowrap; }
+        .account { display: flex; align-items: center; gap: 12px; font-size: 0.85em; color: #888; min-width: 0; }
+        .account .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .account a { color: #bb86fc; }
+        .body a { color: #bb86fc; overflow-wrap: anywhere; }
+        .account form { margin: 0; }
+        .link-btn { background: none; border: 0; padding: 0; color: #bb86fc; font: inherit; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+
+        /* Which SIM (admin only): a row that scrolls sideways on small screens */
+        .sims { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; -webkit-overflow-scrolling: touch; }
+        .radio { margin-left: 8px; font-size: 0.85em; white-space: nowrap; }
+        .sim-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+        .sim-tools form { margin: 0; flex: 0 0 auto; }
+        .radio-line { font-size: 0.9em; color: #aaa; }
+        .radio .dim, .radio-line .dim { opacity: 0.25; }
+        .radio.off, .radio-line.off { color: #ff8a80; }
+        .sim {
+            flex: 0 0 auto; padding: 8px 12px; border-radius: 999px; border: 1px solid #333;
+            background: #1e1e1e; color: #aaa; text-decoration: none; font-size: 0.9em; white-space: nowrap;
+        }
+        .sim.active { border-color: #03dac6; color: #03dac6; }
+        .sim .count { opacity: 0.7; margin-left: 6px; }
+
+        /* Inbox / Send */
+        .views { display: flex; border-bottom: 1px solid #333; margin-bottom: 16px; }
+        .view {
+            flex: 1; text-align: center; padding: 12px 8px; color: #888; text-decoration: none;
+            font-weight: bold; border-bottom: 3px solid transparent; margin-bottom: -1px;
+        }
+        .view.active { color: #bb86fc; border-bottom-color: #bb86fc; }
+        .view .count { font-weight: normal; opacity: 0.7; margin-left: 4px; }
+
+        .error { background: #3a1c1c; color: #ff8a80; border: 1px solid #ff5555; border-radius: 8px; padding: 12px; margin-bottom: 16px; }
+        .empty { text-align: center; color: #666; margin-top: 50px; }
+        .empty h2 { color: #444; }
+
+        /* Shared form controls: 16px text stops iOS from zooming in on focus */
+        select, input, textarea {
+            width: 100%; background: #121212; color: #fff; border: 1px solid #333;
+            border-radius: 8px; padding: 12px; font: inherit; font-size: 16px;
+        }
+        textarea { min-height: 110px; resize: vertical; }
+        .btn {
+            background: #bb86fc; color: #121212; border: 0; border-radius: 8px;
+            padding: 12px 20px; font: inherit; font-weight: bold; cursor: pointer; min-height: 44px;
+        }
+        .btn.secondary { background: transparent; color: #bb86fc; border: 1px solid #bb86fc; }
+        .hint { color: #888; font-size: 0.85em; }
+
+        /* Inbox */
+        .forward { margin-bottom: 16px; font-size: 0.9em; color: #aaa; }
+        .forward summary { cursor: pointer; padding: 6px 0; }
+        .forward form { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+        .forward input { flex: 1 1 220px; }
+
+        .message-card {
+            background: #1e1e1e; border-radius: 10px; padding: 14px; margin-bottom: 12px;
+            border-left: 4px solid #03dac6;
+        }
+        .card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+        .sender { font-weight: bold; color: #03dac6; font-size: 1.1em; overflow-wrap: anywhere; }
+        .date { color: #888; font-size: 0.8em; white-space: nowrap; }
+        .body { font-size: 1.05em; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: #fff; }
+        .card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
+        .badges { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+        .badge { padding: 3px 8px; border-radius: 4px; font-size: 0.72em; letter-spacing: 0.4px; background: #2a2a2a; }
+        .sim-badge { color: #ffb74d; border: 1px solid #ffb74d; }
+        .inbox-badge { color: #81c784; border: 1px solid #81c784; }
+        .device-badge { color: #ddd; border: 1px solid #555; }
+        .delete-form { margin: 0; flex: 0 0 auto; }
+        .bulk-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; color: #aaa; font-size: 0.9em; }
+        .bulk-bar .delete-btn { padding: 0 12px; }
+        .bulk-bar .delete-btn:disabled { opacity: 0.35; cursor: default; }
+        .pick { margin-right: 8px; display: inline-flex; align-items: center; }
+        .pick input, .bulk-bar input { width: 18px; height: 18px; }
+        .delete-btn {
+            background: transparent; color: #ff5555; border: 1px solid #ff5555; border-radius: 6px;
+            min-width: 44px; min-height: 36px; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+
+        /* Send */
+        .compose { display: flex; flex-direction: column; gap: 12px; }
+        .compose label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85em; color: #aaa; }
+        .phone { display: flex; align-items: stretch; }
+        .phone .prefix {
+            display: flex; align-items: center; padding: 0 12px; background: #2a2a2a; color: #ddd;
+            border: 1px solid #333; border-right: 0; border-radius: 8px 0 0 8px; font-size: 16px;
+        }
+        .phone input { border-radius: 0 8px 8px 0; }
+        .history-title { color: #888; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.5px; margin: 28px 0 8px; }
+        .sent-card { background: #1e1e1e; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; border-left: 4px solid #555; }
+        .sent-card.status-sent { border-left-color: #81c784; }
+        .sent-card.status-failed { border-left-color: #ff5555; }
+        .sent-card.status-pending, .sent-card.status-sending { border-left-color: #ffb74d; }
+        .sent-top { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85em; color: #aaa; margin-bottom: 6px; }
+        .sent-top .to { overflow-wrap: anywhere; }
+        .state { font-weight: bold; text-transform: uppercase; font-size: 0.85em; white-space: nowrap; }
+        .status-sent .state { color: #81c784; } .status-failed .state { color: #ff5555; } .status-pending .state, .status-sending .state { color: #ffb74d; }
+        .sent-error { color: #ff8a80; font-size: 0.85em; margin-top: 6px; overflow-wrap: anywhere; }
+
+        @media (min-width: 600px) {
+            body { padding: 24px; }
+            .compose .btn { align-self: flex-start; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="topbar">
+            <h1>📨 SMS</h1>
+            <div class="account">
+                <a class="who" href="{{ url_for('account') }}" title="Change password">{{ user.username }}</a>
+                {% if user.role == 'admin' %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}
+                <form method="post" action="{{ url_for('logout') }}"><button type="submit" class="link-btn">Sign out</button></form>
+            </div>
+        </header>
+
+        {% if user.role == 'admin' and devices %}
+        <nav class="sims" aria-label="SIM">
+            <a class="sim {% if not selected %}active{% endif %}" href="{{ url_for('index', tab=tab) }}">All<span class="count">{{ total }}</span></a>
+            {% for dev in devices %}
+            <a class="sim {% if selected == dev.device_id %}active{% endif %}" href="{{ url_for('index', device=dev.device_id, tab=tab) }}">{{ dev.device_id }}{% if dev.phone_number %} · {{ dev.phone_number }}{% endif %}{% set r = radio_label(dev) %}{% if r %}<span class="radio{% if not r.ok %} off{% endif %}">{{ r.lit }}<span class="dim">{{ r.dim }}</span> {{ r.short }}</span>{% endif %}<span class="count">{{ dev.total }}</span></a>
+            {% endfor %}
+        </nav>
+        {% endif %}
+
+        <nav class="views">
+            <a class="view {% if tab == 'inbox' %}active{% endif %}" href="{{ url_for('index', device=selected, tab='inbox') }}">Inbox<span class="count">{{ messages|length }}</span></a>
+            <a class="view {% if tab == 'send' %}active{% endif %}" href="{{ url_for('index', device=selected, tab='send') }}">Send</a>
+        </nav>
+
+        {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+        {% if tab == 'send' %}
+        {# ---------------- SEND ---------------- #}
+        {% if devices %}
+        <form class="compose" id="compose" method="post" action="{{ url_for('send_sms') }}">
+            <input type="hidden" name="view" value="{{ selected or '' }}">
+            {% if devices|length > 1 %}
+            <label>From
+                <select name="device" required>
+                    {% for dev in devices %}
+                    <option value="{{ dev.device_id }}" {% if selected == dev.device_id %}selected{% endif %}>{{ dev.device_id }}{% if dev.phone_number %} · {{ dev.phone_number }}{% endif %}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            {% else %}
+            <input type="hidden" name="device" value="{{ devices[0].device_id }}">
+            <div class="hint">From {{ devices[0].device_id }}{% if devices[0].phone_number %} · {{ devices[0].phone_number }}{% endif %}</div>
+            {% endif %}
+            <label>To
+                <span class="phone">
+                    <span class="prefix">+{{ country_code }}</span>
+                    <input type="tel" name="recipient" inputmode="numeric" placeholder="11 91234 5678" autocomplete="off" required>
+                </span>
+            </label>
+            <label>Message
+                <textarea name="body" maxlength="160" required></textarea>
+            </label>
+            <span class="hint">One SMS: up to 160 characters, or 70 if it contains accents or emoji.</span>
+            <button type="submit" class="btn">Send</button>
+        </form>
+        {% else %}
+        <div class="empty"><h2>No SIM detected</h2></div>
+        {% endif %}
+
+        {% if outbox %}
+        <div class="history-title">Recently sent</div>
+        {% for o in outbox %}
+        <div class="sent-card status-{{ o.status }}">
+            <div class="sent-top">
+                <span class="to">{% if devices|length > 1 %}{{ o.device_id }} → {% else %}To {% endif %}{{ o.recipient }}</span>
+                <span class="state">{{ o.status }}</span>
+            </div>
+            <div class="body">{{ o.body }}</div>
+            {% if o.error %}<div class="sent-error">{{ o.error }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        {% else %}
+        {# ---------------- INBOX ---------------- #}
+        {% for dev in devices if dev.device_id == selected %}
+        {% set r = radio_label(dev) %}
+        <div class="sim-tools">
+            <div>
+                <div class="radio-line{% if r and not r.ok %} off{% endif %}">{% if r %}{{ dev.operator or 'Signal' }} {{ r.lit }}<span class="dim">{{ r.dim }}</span> {{ r.detail }}{% endif %}</div>
+                {% if balance_text(dev) %}<div class="radio-line">{{ balance_text(dev) }}</div>{% endif %}
+            </div>
+            <form method="post" action="{{ url_for('ask_balance') }}">
+                <input type="hidden" name="device" value="{{ dev.device_id }}">
+                <input type="hidden" name="view" value="{{ selected or '' }}">
+                <button type="submit" class="btn secondary" title="Asks the operator by SMS; the answer arrives in this inbox">Check balance</button>
+            </form>
+        </div>
+        <details class="forward">
+            <summary>📧 {% if dev.forward_email %}Forwarded to {{ dev.forward_email }}{% else %}Email forwarding is off{% endif %}</summary>
+            <form method="post" action="{{ url_for('set_forward') }}">
+                <input type="hidden" name="device" value="{{ dev.device_id }}">
+                <input type="hidden" name="view" value="{{ selected or '' }}">
+                <input type="email" name="forward_email" value="{{ dev.forward_email or '' }}" placeholder="Email address (empty turns it off)">
+                <button type="submit" class="btn secondary">Save</button>
+            </form>
+        </details>
+        {% endfor %}
+
+        {% if not messages %}
+        <div class="empty">
+            <h2>No messages found</h2>
+            <p>Waiting for incoming SMS...</p>
+        </div>
+        {% endif %}
+
+        {% if messages %}
+        <form id="bulk" method="post" action="{{ url_for('delete_many') }}" class="bulk-bar"
+              onsubmit="return confirm('Delete the selected messages?');">
+            <input type="hidden" name="view" value="{{ selected or '' }}">
+            <label><input type="checkbox" id="pick-all"> Select all</label>
+            <button type="submit" id="bulk-delete" class="delete-btn" disabled>Delete selected</button>
+        </form>
+        {% endif %}
+
+        {% for msg in messages %}
+        <article class="message-card">
+            <div class="card-top">
+                <label class="pick"><input type="checkbox" class="pick-one" form="bulk" name="ids" value="{{ msg.id }}" aria-label="Select message"></label>
+                <span class="sender">{{ msg.sender }}</span>
+                <span class="date">{{ msg.date }}</span>
+            </div>
+            <div class="body">{{ msg.body|urlize(target="_blank", rel="noopener noreferrer") }}</div>
+            <div class="card-bottom">
+                <div class="badges">
+                    {% if devices|length > 1 %}
+                    <span class="badge device-badge">{{ msg.device_id }}{% if numbers.get(msg.device_id) %} · {{ numbers[msg.device_id] }}{% endif %}</span>
+                    {% endif %}
+                    {% if 'SIM' in msg.source %}
+                    <span class="badge sim-badge">SIM CARD</span>
+                    {% else %}
+                    <span class="badge inbox-badge">DEVICE</span>
+                    {% endif %}
+                </div>
+                <form method="post" action="{{ url_for('delete_msg') }}" class="delete-form"
+                      onsubmit="return confirm('Are you sure you want to delete this message?');">
+                    <input type="hidden" name="id" value="{{ msg.id }}">
+                    <input type="hidden" name="view" value="{{ selected or '' }}">
+                    <button type="submit" class="delete-btn" aria-label="Delete message" title="Delete message">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
+        {% endif %}
+    </div>
+
+    <script>
+        (function () {
+            var all = document.getElementById('pick-all'), button = document.getElementById('bulk-delete');
+            if (!all) { return; }
+            var boxes = Array.prototype.slice.call(document.querySelectorAll('.pick-one'));
+            function update() {
+                var n = boxes.filter(function (b) { return b.checked; }).length;
+                button.disabled = n === 0;
+                button.textContent = n ? 'Delete selected (' + n + ')' : 'Delete selected';
+                all.checked = n === boxes.length;
+            }
+            all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); update(); });
+            boxes.forEach(function (b) { b.addEventListener('change', update); });
+        })();
+
+        // Refresh every 10s for new messages and send results, but never while typing
+        setInterval(function () {
+            var compose = document.getElementById('compose');
+            var forward = document.querySelector('.forward');
+            var typing = compose && (compose.contains(document.activeElement) ||
+                compose.recipient.value !== '' || compose.body.value !== '');
+            if (typing || (forward && forward.open) || document.querySelector('.pick-one:checked')) { return; }
+            var params = new URLSearchParams(window.location.search);
+            params.delete('error');
+            var query = params.toString();
+            window.location.replace(window.location.pathname + (query ? '?' + query : ''));
+        }, 10000);
+    </script>
+</body>
+</html>

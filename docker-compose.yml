@@ -1,0 +1,61 @@
+---
+# SMS Relay: collector reads SMS from USB sticks over adb, web shows them on port 5000.
+# Messages, logins and settings are stored in ./data/sms.db.
+version: "2.4"
+services:
+  collector:
+    build: .
+    image: sms-relay:local
+    container_name: sms-collector
+    command: python /app/sms_collector.py
+    environment:
+      - TZ=America/Sao_Paulo # timezone used for message dates
+      # Names for cabled sticks, "serial=Name,serial=Name" (set in .env; optional)
+      - DEVICE_NAMES=${DEVICE_NAMES:-}
+    volumes:
+      - ./data:/data
+      - ./adb-keys:/root/.android
+      # Whole USB bus plus a cgroup rule for USB character devices (major 189),
+      # so the stick stays usable after it re-enumerates (the collector restarts adbd).
+      - /dev/bus/usb:/dev/bus/usb
+    device_cgroup_rules:
+      - "c 189:* rmw"
+    restart: unless-stopped
+
+  # Dedicated Tailscale node "sms-relay": serves the web UI over HTTPS on the tailnet.
+  # Joins with TS_AUTHKEY from .env the first time; afterwards its state is in ./tailscale/state.
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: sms-tailscale
+    hostname: sms-relay
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_HOSTNAME=sms-relay
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SERVE_CONFIG=/config/serve.json
+    volumes:
+      - ./tailscale/state:/var/lib/tailscale
+      - ./tailscale/serve.json:/config/serve.json:ro
+    ports:
+      - 5000:5000 # web UI on the LAN (plain HTTP)
+    restart: unless-stopped
+
+  web:
+    image: sms-relay:local
+    container_name: sms-web
+    command: python /app/app.py
+    # Shares the Tailscale node's network so it can proxy HTTPS to port 5000
+    network_mode: "service:tailscale"
+    environment:
+      - TZ=America/Sao_Paulo
+      - DEVICE_NAMES=${DEVICE_NAMES:-}
+      # Password for the 'admin' login, used only the first time to create it (set in .env)
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      # Shared secret for standalone sticks reporting to /stick/sync (set in .env; empty = disabled)
+      - STICK_TOKEN=${STICK_TOKEN:-}
+    depends_on:
+      - collector
+      - tailscale
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

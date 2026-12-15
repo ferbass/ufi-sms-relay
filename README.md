@@ -3,6 +3,10 @@
 Receives SMS on cheap 4G USB "UFI" sticks and shows them on a private web page, so one-time
 codes sent to a phone number you do not carry can be read from anywhere.
 
+![The inbox page: two sticks with their signal strength, and the received messages](docs/inbox.png)
+
+*The inbox, with made-up messages.*
+
 It is a personal tool, written for Brazilian prepaid SIMs and sized for a couple of sticks.
 It is published as it is, in case it is useful to someone with the same sticks.
 
